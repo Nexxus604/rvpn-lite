@@ -120,12 +120,17 @@ def main():
     assets = []
     for name, digest in sums.items():
         path = DIST / name
-        fetch(f"{BASE}/{name}", path)
-        size = path.stat().st_size
-        if sha256(path) != digest or (name in files and size != files[name]["size"]):
+        for attempt in range(3):
+            fetch(f"{BASE}/{name}?sha256={digest}", path)
+            size = path.stat().st_size
+            if (name not in files or size == files[name]["size"]) and sha256(path) == digest:
+                break
             if fetch(f"{BASE}/version.json") != raw:
                 print("the site changed during this run; the next run picks up the new version")
                 return
+            if attempt < 2:
+                time.sleep(15 * (attempt + 1))
+        else:
             raise SystemExit(f"{name}: does not match SHA256SUMS / version.json of the site")
         assets.append(str(path))
         print(f"ok {name} {size}")
